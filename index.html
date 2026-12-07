@@ -2,127 +2,204 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Renegade AI Translator</title>
 <style>
-* {
-  box-sizing: border-box;
-}
-body {
-  margin: 0;
-  padding: 20px;
-  background: #101827;
-  color: white;
-  font-family: sans-serif;
-}
-.container {
-  max-width: 700px;
-  margin: auto;
-}
-h1 {
-  text-align: center;
-  color: #7dd3fc;
-}
-.subtitle {
-  text-align: center;
-  color: #94a3b8;
-}
-.card {
-  background: #1e293b;
-  padding: 18px;
-  border-radius: 12px;
-  margin-top: 18px;
-}
-textarea {
-  width: 100%;
-  min-height: 130px;
-  padding: 12px;
-  border-radius: 8px;
-  border: 1px solid #475569;
-  background: #0f172a;
-  color: white;
-  font-size: 16px;
-  resize: vertical;
-}
-button {
-  width: 100%;
-  padding: 14px;
-  margin-top: 12px;
-  border: none;
-  border-radius: 8px;
-  background: #0284c7;
-  color: white;
-  font-size: 16px;
-  font-weight: bold;
-}
-button:active {
-  opacity: 0.7;
-}
-label {
-  display: block;
-  margin-bottom: 8px;
-  color: #7dd3fc;
-}
-select {
-  width: 100%;
-  padding: 12px;
-  border-radius: 8px;
-  background: #0f172a;
-  color: white;
-  border: 1px solid #475569;
-}
-#status {
-  color: #94a3b8;
-  text-align: center;
-  margin-top: 12px;
-}
+*{box-sizing:border-box}
+body{margin:0;background:#101827;color:#fff;font-family:sans-serif;padding:16px}
+.container{max-width:800px;margin:auto}
+h1{text-align:center;color:#7dd3fc}
+.card{background:#1e293b;padding:16px;border-radius:12px;margin:16px 0}
+label{display:block;color:#7dd3fc;margin-bottom:8px}
+textarea,input,select{width:100%;padding:12px;background:#0f172a;color:white;border:1px solid #475569;border-radius:8px;font-size:16px;margin-bottom:10px}
+textarea{min-height:110px}
+button{padding:12px;border:0;border-radius:8px;background:#0284c7;color:white;font-size:15px;margin:4px 2px}
+button.secondary{background:#475569}
+button.danger{background:#b91c1c}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:9px;border-bottom:1px solid #475569;text-align:left}
+.small{color:#94a3b8;font-size:13px}
+.actions{display:flex;flex-wrap:wrap;gap:5px}
 </style>
 </head>
 <body>
-
 <div class="container">
-
 <h1>Renegade AI Translator</h1>
-<p class="subtitle">Pokémon ROM Japanese Translation Tool</p>
-
+<p class="small" style="text-align:center">Pokémon ROM Japanese Translation Tool</p>
 <div class="card">
-<label>翻訳スタイル</label>
-<select id="style">
-<option value="custom">完全カスタム翻訳</option>
-<option value="official">公式準拠</option>
-<option value="natural">自然な日本語</option>
-</select>
-</div>
-
-<div class="card">
+<h3>翻訳エディタ</h3>
 <label>英語原文</label>
-<textarea id="source" placeholder="Enter English text..."></textarea>
-</div>
+<textarea id="source" placeholder="英語の文章を入力"></textarea>
 
+日本語翻訳
+
+<textarea id="result" placeholder="日本語訳を入力"></textarea>
+<div class="actions">
+<button onclick="saveTranslation()">翻訳を保存</button>
+<button class="secondary" onclick="clearEditor()">クリア</button>
+</div>
+<p id="status" class="small">翻訳データ管理モード</p>
+</div>
 <div class="card">
-<label>日本語翻訳</label>
-<textarea id="result" placeholder="翻訳結果がここに表示されます"></textarea>
-<button onclick="translateText()">翻訳する</button>
-<button onclick="copyText()">翻訳結果をコピー</button>
+<h3>ポケモン用語辞書</h3>
+<label>英語</label>
+<input id="termEn" placeholder="Rare Candy">
+<label>日本語</label>
+<input id="termJa" placeholder="ふしぎなアメ">
+<button onclick="addTerm()">用語を追加</button>
+<div id="dictionary"></div>
 </div>
-
-<p id="status">AI翻訳エンジン未接続</p>
-
+<div class="card">
+<h3>翻訳履歴</h3>
+<div class="actions">
+<button onclick="exportCSV()">CSV出力</button>
+<button class="secondary" onclick="document.getElementById('csvFile').click()">CSV読み込み</button>
+<button class="danger" onclick="clearHistory()">履歴削除</button>
+<input type="file" id="csvFile" accept=".csv,text/csv" hidden onchange="importCSV(event)">
 </div>
-
+<div id="history"></div>
+</div>
+<div class="card">
+<h3>制御コード検査</h3>
+<p class="small">翻訳前後の特殊コードが一致しているか確認する。</p>
+<button onclick="checkCodes()">制御コードを検査</button>
+<p id="codeStatus" class="small"></p>
+</div>
+</div>
 <script>
-function translateText() {
-  document.getElementById("status").textContent =
-    "AI翻訳エンジンはまだ接続されていません。";
+const KEY="renegade_translations";
+const DICT="renegade_dictionary";
+let translations=JSON.parse(localStorage.getItem(KEY)||"[]");
+let dictionary=JSON.parse(localStorage.getItem(DICT)||"null");
+if(!dictionary){
+dictionary={
+"Pokémon":"ポケモン",
+"Pokédex":"ポケモン図鑑",
+"Pokémon Center":"ポケモンセンター",
+"Poké Ball":"モンスターボール",
+"Rare Candy":"ふしぎなアメ",
+"Potion":"キズぐすり",
+"Gym Leader":"ジムリーダー",
+"Trainer":"トレーナー",
+"Professor":"博士"
+};
 }
-
-function copyText() {
-  const text = document.getElementById("result").value;
-  navigator.clipboard.writeText(text);
-  document.getElementById("status").textContent =
-    "コピーしました";
+function persist(){
+localStorage.setItem(KEY,JSON.stringify(translations));
+localStorage.setItem(DICT,JSON.stringify(dictionary));
 }
+function escapeHTML(s){
+return String(s).replace(/[&<>"']/g,c=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+}[c]));
+}
+function saveTranslation(){
+const source=document.getElementById("source").value.trim();
+const result=document.getElementById("result").value.trim();
+if(!source||!result){alert("原文と翻訳を入力してください");return;}
+translations.push({source,result,date:new Date().toISOString()});
+persist();
+render();
+document.getElementById("status").textContent="保存しました";
+}
+function clearEditor(){
+document.getElementById("source").value="";
+document.getElementById("result").value="";
+}
+function addTerm(){
+const en=document.getElementById("termEn").value.trim();
+const ja=document.getElementById("termJa").value.trim();
+if(!en||!ja)return;
+dictionary[en]=ja;
+persist();
+renderDictionary();
+document.getElementById("termEn").value="";
+document.getElementById("termJa").value="";
+}
+function renderDictionary(){
+const entries=Object.entries(dictionary);
+document.getElementById("dictionary").innerHTML=
+"<table><tr><th>英語</th><th>日本語</th></tr>"+
+entries.map(([en,ja])=>`<tr><td>${escapeHTML(en)}</td><td>${escapeHTML(ja)}</td></tr>`).join("")+
+"</table>";
+}
+function render(){
+const list=translations.slice().reverse();
+document.getElementById("history").innerHTML=
+"<table><tr><th>原文</th><th>翻訳</th></tr>"+
+list.map(x=>`<tr><td>${escapeHTML(x.source)}</td><td>${escapeHTML(x.result)}</td></tr>`).join("")+
+"</table>";
+}
+function clearHistory(){
+if(!confirm("翻訳履歴をすべて削除しますか？"))return;
+translations=[];
+persist();
+render();
+}
+function csvEscape(v){
+return '"'+String(v).replace(/"/g,'""')+'"';
+}
+function exportCSV(){
+const rows=[["English","Japanese"],...translations.map(x=>[x.source,x.result])];
+const csv="\uFEFF"+rows.map(r=>r.map(csvEscape).join(",")).join("\r\n");
+const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
+const url=URL.createObjectURL(blob);
+const a=document.createElement("a");
+a.href=url;a.download="renegade-translations.csv";a.click();
+URL.revokeObjectURL(url);
+}
+function parseCSV(text){
+const rows=[];
+let row=[],field="",quoted=false;
+for(let i=0;i<text.length;i++){
+const c=text[i];
+if(quoted){
+if(c==='"'&&text[i+1]==='"'){field+='"';i++;}
+else if(c==='"')quoted=false;
+else field+=c;
+}else{
+if(c==='"')quoted=true;
+else if(c===","){row.push(field);field="";}
+else if(c==="\n"){row.push(field);rows.push(row);row=[];field="";}
+else if(c!=="\r")field+=c;
+}
+}
+if(field!==""||row.length){row.push(field);rows.push(row);}
+return rows;
+}
+function importCSV(event){
+const file=event.target.files[0];
+if(!file)return;
+const reader=new FileReader();
+reader.onload=()=>{
+const rows=parseCSV(String(reader.result).replace(/^\uFEFF/,""));
+rows.slice(1).forEach(r=>{
+if(r.length>=2&&r[0].trim()){
+translations.push({
+source:r[0],result:r[1]||"",date:new Date().toISOString()
+});
+}
+});
+persist();render();
+alert("CSVを読み込みました");
+event.target.value="";
+};
+reader.readAsText(file,"UTF-8");
+}
+function extractCodes(text){
+return text.match(/\\[A-Za-z_]+(?:\[[^\]]*\])?/g)||[];
+}
+function checkCodes(){
+const source=document.getElementById("source").value;
+const result=document.getElementById("result").value;
+const a=extractCodes(source).sort();
+const b=extractCodes(result).sort();
+const ok=JSON.stringify(a)===JSON.stringify(b);
+document.getElementById("codeStatus").textContent=
+ok?"制御コードは一致しています。":"警告：制御コードが一致しません。";
+}
+render();
+renderDictionary();
 </script>
-
 </body>
 </html>
