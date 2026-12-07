@@ -104,7 +104,26 @@ persist();
 render();
 document.getElementById("status").textContent="保存しました";
 }
-function clearEditor(){
+function applyDictionary(){
+const source=document.getElementById("source").value;
+if(!source.trim()){
+alert("先に英語原文を入力してください");
+return;
+}
+
+let result=source;
+
+const entries=Object.entries(dictionary)
+.sort((a,b)=>b[0].length-a[0].length);
+
+for(const [en,ja] of entries){
+const escaped=en.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+result=result.replace(new RegExp(escaped,"gi"),ja);
+}
+
+document.getElementById("result").value=result;
+document.getElementById("status").textContent="用語辞書を適用しました";
+}function clearEditor(){
 document.getElementById("source").value="";
 document.getElementById("result").value="";
 }
